@@ -1,0 +1,16 @@
+{
+  "name": "Cavewing",
+  "short_name": "Cavewing",
+  "description": "Fly a fox on a glider through a giant block cave.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#22344a",
+  "theme_color": "#16202e",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
