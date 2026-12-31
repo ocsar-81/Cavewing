@@ -5,7 +5,7 @@ A 3D flying game for the browser. Steer a fox on a glider through a giant block 
 - **Looks:** Blocks, Glow, Paper, Ink
 - **Play styles:** Glide, Race, Flood, Explore
 - **Phone:** swipe to look, and you fly where you look
-- **Computer:** mouse, arrow keys or WASD
+- **Computer:** mouse to look, WASD or arrows to steer, Space to sprint in Explore, Esc or P to pause, R to restart, M for sound, F for full screen
 
 To install it on an iPhone, open the page in Safari, then choose Share and Add to Home Screen. It also works offline.
 
