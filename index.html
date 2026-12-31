@@ -330,7 +330,26 @@ function paint(){const L=LOOKS[look];document.documentElement.dataset.look=look;
  for(const r of rings.values())kill(r);rings.clear()}
 
 /* ---------- sound ---------- */
-let ac,wind,wg,bus;function audio(){if(ac){ac.resume();return}try{ac=new(window.AudioContext||webkitAudioContext)();bus=ac.createGain();bus.gain.value=muted?0:.8;bus.connect(ac.destination);const b=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;const s=ac.createBufferSource();s.buffer=b;s.loop=true;wind=ac.createBiquadFilter();wind.type='bandpass';wind.Q.value=.7;wg=ac.createGain();wg.gain.value=0;s.connect(wind).connect(wg).connect(bus);s.start()}catch{ac=null}}
+/* Recorded sounds live in snd/. All are CC0, from OpenGameArt.org:
+   cave: Loopable Dungeon Ambience, JaggedStone. wind: wind1, Luke.RUSTLTD. crash: Crash Collision, qubodup. whoosh: Swishes Sound Pack, artisticdude.
+   ring, super, win: Pleasing Bell, Healing Sound Effect and Magic Words, Spring Spring. gem, lost, click: Interface Sounds, Kenney.
+   lava, water, splash, skim, burn: 40 CC0 water / splash / slime SFX, and thud, rubble, scrape: 75 CC0 breaking / falling / hit sfx, rubberduck. */
+const LOOPS={cave:44,wind:14,lava:11,water:6},SHOTS=['ring','super','win','whoosh','gem','crash','thud','rubble','scrape1','scrape2','splash','skim','burn','lost','click'];
+const raw={},clip={},bed={},near={6:0,7:0};for(const n of[...Object.keys(LOOPS),...SHOTS])raw[n]=fetch(`snd/${n}.mp3`).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null);
+let ac,bus;function audio(){if(ac){ac.resume();return}try{ac=new(window.AudioContext||webkitAudioContext)();bus=ac.createGain();bus.gain.value=muted?0:.8;const lim=ac.createDynamicsCompressor();lim.threshold.value=-10;lim.ratio.value=6;lim.attack.value=.004;lim.release.value=.2;bus.connect(lim).connect(ac.destination);
+ for(const n in raw)raw[n].then(b=>b&&new Promise((ok,no)=>ac.decodeAudioData(b,ok,no))).then(b=>{if(!b)return;clip[n]=b;if(!LOOPS[n])return;
+  /* each loop file has 0.2 s of lead-in and tail, so the seam never lands on the silence that MP3 adds */
+  const o=ac.createBufferSource(),f=ac.createBiquadFilter(),g=ac.createGain();o.buffer=b;o.loop=true;o.loopStart=.1;o.loopEnd=.1+LOOPS[n];f.type='lowpass';f.frequency.value=n==='wind'?900:16000;g.gain.value=0;o.connect(f).connect(g).connect(bus);o.start(0,.1);bed[n]={o,f,g}}).catch(()=>{})}catch{ac=null}}
+/* one-shot; false while a clip is missing, so the built-in tones can stand in */
+const sfx=(n,v=1,rate=1,delay=0,pan=0)=>{if(!ac)return true;if(!clip[n])return false;const o=ac.createBufferSource(),g=ac.createGain();o.buffer=clip[n];o.playbackRate.value=rate;g.gain.value=v;let e=o.connect(g);if(pan&&ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=pan;e=e.connect(p)}e.connect(bus);o.start(ac.currentTime+delay);return true};
+const semi=i=>2**((PENTA[i%5]+12*floor(i/5))/12);
+function ambience(dt){if(!ac)return;const on=state==='play',set=(n,v,k=.25)=>bed[n]&&bed[n].g.gain.setTargetAtTime(v,ac.currentTime,k),sp=clamp((P.s-12)/55,0,1);
+ /* listen for lava and water around the glider */
+ const c={6:0,7:0};for(let i=0;i<10;i++){const q=block(P.x+(Math.random()-.5)*32,P.y-Math.random()*20+4,P.z+Math.random()*26-6);if(c[q]!==undefined)c[q]++}
+ for(const q of[6,7])near[q]+=(min(1,c[q]/2.5)-near[q])*(1-exp(-dt*2.2));
+ let hot=near[6];if(mode==='flood'&&state!=='menu')hot=max(hot,1-clamp((P.y-W.fl(P.z)-h)/22,0,1));
+ set('cave',state==='pause'?.25:.6,.6);set('wind',on?.1+sp*sp*1.05:.07,.12);set('lava',on?hot*.95:hot*.3);set('water',on?near[7]*.75:near[7]*.25);
+ if(bed.wind){bed.wind.f.frequency.setTargetAtTime(500+sp*sp*5200,ac.currentTime,.12);bed.wind.o.playbackRate.setTargetAtTime(.8+sp*.55,ac.currentTime,.15)}}
 const tone=(f,t,d,v,ty='triangle',to)=>{if(!ac)return;const o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+t;o.type=ty;o.frequency.setValueAtTime(f,n);if(to)o.frequency.exponentialRampToValueAtTime(to,n+d);g.gain.setValueAtTime(0,n);g.gain.linearRampToValueAtTime(v,n+.012);g.gain.exponentialRampToValueAtTime(.0008,n+d);o.connect(g).connect(bus);o.start(n);o.stop(n+d+.05)};
 const PENTA=[0,2,4,7,9],note=i=>330*2**((PENTA[i%5]+12*floor(i/5))/12);
 
@@ -351,7 +370,7 @@ const fmt=s=>`${floor(s/60)}:${(s%60).toFixed(1).padStart(4,'0')}`;
 function say(s){const c=$('combo');c.textContent=s;c.classList.remove('on');void c.offsetWidth;c.classList.add('on')}
 function end(why,win){state='over';if(document.pointerLockElement)document.exitPointerLock();const k='best-'+mode,race=mode==='race',v=race?clock+pen:floor(score),old=store.get(k,null),nb=race?win&&(old===null||v<old):v>(old||0);if(nb)store.set(k,v);
  setTimeout(()=>{if(state!=='over')return;$('pt').textContent=why;$('pn').textContent=race?fmt(v):v;$('pp').textContent=(nb?'New best. ':old!==null?`Best ${race?fmt(old):old}. `:'')+`${hits} ring${hits===1?'':'s'}, longest run ${best}.`;$('pgo').textContent='Fly again';opts(true);$('panel').hidden=false;$('hud').hidden=true;$('pgo').focus()},win?500:1100)}
-function crash(why){if(safe>0||state!=='play')return;burst(P.x,P.y,P.z,LOOKS[look].body,14,16);burst(P.x,P.y,P.z,LOOKS[look].wing,14,16);tone(150,0,.5,.5,'square',38);kick=1;
+function crash(why){if(safe>0||state!=='play')return;burst(P.x,P.y,P.z,LOOKS[look].body,14,16);burst(P.x,P.y,P.z,LOOKS[look].wing,14,16);const wetEnd=why==='Into the lake',hotEnd=why==='The lava caught you';if(wetEnd)sfx('splash',1);else if(hotEnd){sfx('burn',1);sfx('splash',.5,.6)}else if(sfx('crash',.85)){sfx('thud',.9,.85);sfx('rubble',.8,.9,.12);sfx('rubble',.45,.7,.42)}else tone(150,0,.5,.5,'square',38);kick=1;
  if(mode==='race'){pen+=3;combo=0;const r=W.ring(max(0,next-1)),l=W.line(r.z+1);Object.assign(P,{x:l[0],y:l[1],z:r.z+1,s:40,sink:0,roll:0,yaw:W.dir(r.z+12)[0],pitch:W.dir(r.z+12)[1]});aim.x=P.yaw;aim.y=P.pitch;safe=1.6;snap=true;say('+3 seconds')}else{fox.visible=false;end(why)}}
 function pause(){if(state!=='play'&&state!=='wait')return;state='pause';if(document.pointerLockElement)document.exitPointerLock();$('pt').textContent='Paused';$('pn').textContent='';$('pp').textContent=MODES[mode].name+' in '+LOOKS[look].name;$('pgo').textContent='Keep flying';opts(false);$('panel').hidden=false}
 function step(dt){
@@ -374,9 +393,9 @@ function step(dt){
  safe=max(0,safe-dt);
  /* rings */
  while(true){const r=rings.get(next)||(()=>{const q=W.ring(next);return q.z<P.z+400?(rings.set(next,ringAt(next)),rings.get(next)):null})();if(!r||r.z>P.z)break;const f=(r.z-oz)/(P.z-oz||1),d=hypot(ox+(P.x-ox)*f-r.x,oy+(P.y-oy)*f-r.y);
-  if(d<r.r+1.7){r.hit=1;if(!menu){hits++;combo++;best=max(best,combo);const m=min(5,1+floor(combo/5));score+=10*m*(r.sup?3:1);P.s=min(70,P.s+(r.sup?17:9.5));P.sink*=.3;h=max(-5,h-(r.sup?5:2.7));tone(note(min(combo-1,14)),0,.5,.28);tone(note(min(combo-1,14))*1.5,.06,.5,.16,'sine');if(r.sup){tone(220,0,.7,.2,'sawtooth',880);say('Super boost')}else if(combo%5===0)say(m<5||combo===20?`Score x${m}`:`${combo} in a row`);}}
-  else if(!menu){if(combo>4)say('Run broken');combo=0;r.miss=1}
-  next++;if(mode==='race'&&!menu&&next>=FIN){tone(523,0,.6,.3);tone(659,.12,.6,.3);tone(784,.24,.9,.3);end('Course clear',true);return}}
+  if(d<r.r+1.7){r.hit=1;if(!menu){hits++;combo++;best=max(best,combo);const m=min(5,1+floor(combo/5));score+=10*m*(r.sup?3:1);P.s=min(70,P.s+(r.sup?17:9.5));P.sink*=.3;h=max(-5,h-(r.sup?5:2.7));const st=min(combo-1,9);if(sfx('ring',.62,.75*semi(st)))sfx('whoosh',.3,.9+Math.random()*.25);else tone(note(st),0,.5,.28);if(r.sup){sfx('super',.6)||tone(220,0,.7,.2,'sawtooth',880);say('Super boost')}else if(combo%5===0)say(m<5||combo===20?`Score x${m}`:`${combo} in a row`);}}
+  else if(!menu){if(combo>4){say('Run broken');sfx('lost',.45)}combo=0;r.miss=1}
+  next++;if(mode==='race'&&!menu&&next>=FIN){if(!sfx('win',.9))tone(784,0,.9,.3);end('Course clear',true);return}}
  if(menu)return;
  clock+=dt;if(!roam)score+=(P.z-oz)*.2;
  const b=W.biome(P.z);if(b!==biomeNow){if(biomeNow>=0)say(NAMES[b]);biomeNow=b}
@@ -388,15 +407,15 @@ function step(dt){
  graze=max(0,graze-dt);
  if(lw||rw){/* a wing scrapes: shove away and bleed speed */
   hp.set(lw&&rw?0:lw?1:-1,lw&&rw?-.6:0,0).applyEuler(eul);const k=dt*(9+5*max(lw,rw));P.x+=hp.x*k;P.y+=hp.y*k;if(!roam)P.s=max(14,P.s-15*dt);
-  if(graze<=0){graze=.11;const e=lw?-2.3:2.3;hp.set(e,.5,.3).applyEuler(eul);burst(P.x+hp.x,P.y+hp.y,P.z+hp.z,LOOKS[look].L[0],2,9,P.s*.7);tone(190+Math.random()*90,0,.07,.1,'square')}}
+  if(graze<=0){graze=.11;const e=lw?-2.3:2.3;hp.set(e,.5,.3).applyEuler(eul);burst(P.x+hp.x,P.y+hp.y,P.z+hp.z,LOOKS[look].L[0],2,9,P.s*.7);sfx(Math.random()<.5?'scrape1':'scrape2',.5,.7+Math.random()*.5,0,lw&&rw?0:lw?.5:-.5)||tone(190+Math.random()*90,0,.07,.1,'square')}}
  if(wet(P.x,P.y-.9,P.z)&&P.y-.9<W.fl(P.z)+1.5){/* skim a lake */
-  P.y+=min(1,dt*14);P.sink=0;P.pitch=max(P.pitch,.04);if(!roam)P.s-=11*dt;if(graze<=0){graze=.08;burst(P.x,P.y-1,P.z,LOOKS[look].pal.split(' ')[7],2,10,P.s*.6)}if(!roam&&P.s<17){crash('Into the lake');return}}
+  P.y+=min(1,dt*14);P.sink=0;P.pitch=max(P.pitch,.04);if(!roam)P.s-=11*dt;if(graze<=0){graze=.09;sfx('skim',.4,.8+Math.random()*.5);burst(P.x,P.y-1,P.z,LOOKS[look].pal.split(' ')[7],2,10,P.s*.6)}if(!roam&&P.s<17){crash('Into the lake');return}}
  if(bod){
   if(roam||safe>0){/* slide along the rock, away from its surface */
    let nx=0,ny=0,nz=0;for(let i=0;i<26;i++){const a=i*2.4,y=1-(i+.5)/13,q=Math.sqrt(1-y*y),x=cos(a)*q,z=sin(a)*q;if(solid(P.x+x*2.6,P.y+y*2.6,P.z+z*2.6)){nx-=x;ny-=y;nz-=z}}
    const l=hypot(nx,ny),k=dt*P.s*1.3;if(l>.5){P.x+=nx/l*k;P.y+=ny/l*k}else{const q=W.line(P.z),d=hypot(q[0]-P.x,q[1]-P.y)||1;P.x+=(q[0]-P.x)/d*k;P.y+=(q[1]-P.y)/d*k}if(nz<-3)P.z-=(P.z-oz)*.7}
   else{crash(P.sink>6?'Out of speed':'Into the rock');return}}
- if(roam)for(const[i,g]of gems){if(!g.got&&g.position.distanceTo(fox.position)<4){g.got=1;gemN++;score+=1;scene.remove(g);tone(note(5+gemN%8),0,.6,.25,'sine');burst(g.position.x,g.position.y,g.position.z,LOOKS[look].sup,8,12,P.s)}}}
+ if(roam)for(const[i,g]of gems){if(!g.got&&g.position.distanceTo(fox.position)<4){g.got=1;gemN++;score+=1;scene.remove(g);sfx('gem',.55,semi(gemN%5)*.9)||tone(note(5+gemN%8),0,.6,.25,'sine');burst(g.position.x,g.position.y,g.position.z,LOOKS[look].sup,8,12,P.s)}}}
 const v3=new T.Vector3(),look3=new T.Vector3(),proj=new T.Vector3();
 function view(dt){
  document.body.classList.toggle('fly',state==='play'&&steer==='drag');
@@ -424,7 +443,7 @@ function view(dt){
  const so=calm||m?0:clamp((P.s-44)/40,0,.5);streak.material.opacity=so;if(so>0){for(let i=0;i<SN;i++){const o=i*6;if(!sp[o+2]||sp[o+2]<cam.position.z||sp[o+2]>P.z+90){const a=Math.random()*6.28,r=6+Math.random()*13;sp[o]=sp[o+3]=P.x+cos(a)*r;sp[o+1]=sp[o+4]=P.y+sin(a)*r;sp[o+2]=P.z+20+Math.random()*60}sp[o+5]=sp[o+2]+P.s*.1}sg.attributes.position.needsUpdate=true}
  for(const b of bits)if(b.life>0){b.life-=dt*1.3;b.v.y-=18*dt;b.position.addScaledVector(b.v,dt);b.rotation.x+=dt*7;b.rotation.y+=dt*5;b.scale.setScalar(max(.01,b.life));if(b.life<=0)b.visible=false}
  flood.visible=mode==='flood'&&!m;if(flood.visible){const a=fg.attributes.position.array;for(let i=0;i<=FL;i++){const z=P.z-24+i*9,y=W.fl(z)+h,x=W.cx(z);for(let j=0;j<2;j++){const o=(i*2+j)*3;a[o]=x+(j?60:-60);a[o+1]=y;a[o+2]=z}}fg.attributes.position.needsUpdate=true}
- if(wg){const on=state==='play';wg.gain.setTargetAtTime(on?clamp((P.s-10)/70,.03,.75)*.4:.02,ac.currentTime,.12);wind.frequency.setTargetAtTime(180+P.s*13,ac.currentTime,.12)}
+ ambience(dt);
  if(m)return;
  /* readouts */
  const race=mode==='race',roam=mode==='roam';$('big').textContent=race?fmt(clock+pen):roam?gemN:floor(score);$('sub').textContent=race?`Ring ${min(next+1,FIN)} of ${FIN}`:roam?'gems found':`${hits} ring${hits===1?'':'s'}${combo>4?`, score x${min(5,1+floor(combo/5))}`:''}`;$('sub2').textContent=roam?`${floor(P.z)} blocks deep`:'';
@@ -438,7 +457,7 @@ function frame(now){requestAnimationFrame(frame);const raw=(now-last)/1000;last=
  if(!ready&&have>=6){ready=true;$('wait').hidden=true}
  if(state==='wait'&&have>=7){state='play'}
  if(state==='play'||(state==='menu'&&ready&&slabs.has(k+2)))for(let q=dt;q>0;q-=1/60){step(min(q,1/60));if(state!=='play'&&state!=='menu')break}
- if(state!=='pause')view(dt);
+ if(state!=='pause')view(dt);else ambience(dt);
  R.render(scene,cam);
  cool-=dt;if(cool<0&&raw<.2&&state==='play'){ft+=raw;if(++fn>=70){const a=ft/fn;ft=fn=0;if(a>.024){if(pr>.9){pr*=.82;fit()}else if(VIEW>9){VIEW--;U.far.value=haze()}cool=1.5}}}}
 
@@ -465,9 +484,10 @@ const resume=()=>{inp.x=inp.y=0;$('panel').hidden=true;state='wait';hold()};
 $('go').onclick=()=>{play();hold()};$('pause').onclick=e=>{e.currentTarget.blur();pause()};$('pgo').onclick=()=>{if(state==='pause')resume();else{play();hold()}};$('pmenu').onclick=toMenu;
 const lab=()=>{$('mute').textContent=(muted?'Sound off':'Sound on')+(touch?'':' (M)');$('pause').textContent=touch?'Pause':'Pause (Esc)';$('psteer').textContent='Steering: '+(touch?steer==='stick'?'joystick':'swipe to look':steer==='stick'?'follow the cursor':'mouse look');$('psens').textContent='Sensitivity: '+sens;$('pinv').textContent='Invert up and down: '+(invert?'on':'off')};lab();
 $('mute').onclick=e=>{e.currentTarget.blur();muted=!muted;store.set('muted',muted);if(bus)bus.gain.value=muted?0:.8;lab()};$('psteer').onclick=()=>{steer=steer==='stick'?'drag':'stick';store.set('steer2',steer);inp.x=inp.y=0;aim.x=P.yaw;aim.y=P.pitch;lab()};$('psens').onclick=()=>{sens={low:'medium',medium:'high',high:'low'}[sens];store.set('sens',sens);lab()};$('pinv').onclick=()=>{invert=!invert;store.set('invert',invert);lab()};
+document.addEventListener('click',e=>{if(e.target.closest('button')){audio();sfx('click',.7)||0}},true);
 function pickers(){const mk=(el,o,cur,set)=>{$(el).innerHTML=Object.entries(o).map(([k,v])=>`<button data-k="${k}" id="${el}-${k}" aria-pressed="${k===cur}">${v.name}</button>`).join('');$(el).onclick=e=>{const k=e.target.dataset.k;if(!k)return;for(const b of $(el).children)b.setAttribute('aria-pressed',b.dataset.k===k);set(k)}};
  mk('looks',LOOKS,look,k=>{look=k;store.set('look',k);paint();$('lookText').textContent=LOOKS[k].text});mk('modes',MODES,mode,k=>{mode=k;store.set('mode',k);$('modeText').textContent=MODES[k].text});$('lookText').textContent=LOOKS[look].text;$('modeText').textContent=MODES[mode].text}
-window.cavewing={auto:false,get info(){return{state,z:P.z,s:P.s,hits,next,score,h,slabs:slabs.size,tris:R.info.render.triangles,calls:R.info.render.calls,gemN,pr,view:VIEW,locked:!!document.pointerLockElement,yaw:P.yaw,pitch:P.pitch,aim:[aim.x,aim.y],cam:cam.getWorldDirection(new T.Vector3()).toArray()}}};
+window.cavewing={auto:false,get info(){return{state,z:P.z,s:P.s,hits,next,score,h,slabs:slabs.size,tris:R.info.render.triangles,calls:R.info.render.calls,gemN,pr,sounds:Object.keys(clip).length,mix:Object.fromEntries(Object.entries(bed).map(([k,b])=>[k,+b.g.gain.value.toFixed(2)])),view:VIEW,locked:!!document.pointerLockElement,yaw:P.yaw,pitch:P.pitch,aim:[aim.x,aim.y],cam:cam.getWorldDirection(new T.Vector3()).toArray()}}};
 pickers();setSeed(7);paint();reset();requestAnimationFrame(n=>{last=n;frame(n)});
 }}
 </script>

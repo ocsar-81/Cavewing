@@ -1,7 +1,8 @@
 // The page is network first, so updates show up. Everything works offline from saved copies.
-const CACHE = 'cavewing-v1';
-const FILES = ['./', 'manifest.json', 'three.min.js', 'jersey.woff2', 'rubik.woff2', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
-const FIXED = /\.(js|woff2)$/;
+const CACHE = 'cavewing-v2';
+const FILES = ['./', 'manifest.json', 'three.min.js', 'jersey.woff2', 'rubik.woff2', 'icon-180.png', 'icon-192.png', 'icon-512.png',
+  ...['burn', 'cave', 'click', 'crash', 'gem', 'lava', 'lost', 'ring', 'rubble', 'scrape1', 'scrape2', 'skim', 'splash', 'super', 'thud', 'water', 'whoosh', 'win', 'wind'].map(n => 'snd/' + n + '.mp3')];
+const FIXED = /\.(js|woff2|mp3)$/;
 self.addEventListener('install', e => {
   self.skipWaiting();
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)));
