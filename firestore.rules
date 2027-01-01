@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    match /{board}/{id} {
+      // Anyone can read the top of a board, a page at a time.
+      allow list: if board in ['glide', 'race', 'flood', 'roam'] && request.query.limit <= 100;
+      // Scores can only be added. Nobody can change or delete them from the game.
+      allow create: if board in ['glide', 'race', 'flood', 'roam'] && shape(request.resource.data) && fair(request.resource.data);
+
+      function shape(r) {
+        return r.keys().hasOnly(['n', 'p', 's', 'd', 'u', 't']) && r.keys().hasAll(['n', 'p', 's', 'd', 'u', 't'])
+          && r.n is string && r.n.size() >= 1 && r.n.size() <= 14
+          && r.p is string && r.p.size() == 16
+          && r.s is int && r.s > 0 && r.d is int && r.d > 0 && r.u is int && r.u > 0
+          && r.t == request.time;
+      }
+      // s: score, d: distance flown, u: seconds flown. Rejects scores the game can't produce.
+      function fair(r) {
+        return ((board == 'glide' || board == 'flood') && r.s <= r.d * 1.7 + 300 && r.d <= r.u * 110 + 200)
+          || (board == 'race' && r.s >= 26000 && r.s <= 3600000 && r.d >= 1900)
+          || (board == 'roam' && r.s <= r.d / 26 + 3 && r.d <= r.u * 50 + 100);
+      }
+    }
+  }
+}
