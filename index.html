@@ -335,7 +335,7 @@ const TN=26,trail=[0,1].map(()=>{const g=new T.BufferGeometry();g.setAttribute('
 const ringGeo={smooth:new T.TorusGeometry(1,.075,8,36)};
 {const pos=[],nr=[],n=20;for(let i=0;i<n;i++){const a=i/n*PI*2,g=new T.BoxGeometry(.2,.2,.2).toNonIndexed();g.translate(round(cos(a)*5.2)/5.2,round(sin(a)*5.2)/5.2,0);pos.push(...g.attributes.position.array);nr.push(...g.attributes.normal.array)}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nr,3));ringGeo.block=g}
 const gemG=new T.OctahedronGeometry(1.1),rings=new Map(),gems=new Map();
-const ringR=i=>mode==='glide'||mode==='flood'?max(3.7,5.2-i*.025):5;
+const ringR=i=>mode==='glide'||mode==='flood'?max(4.2,5.2-i*.012):5;
 function ringAt(i){const p=W.ring(i),l=W.line(p.z+2),k=W.line(p.z-2),g=new T.Group(),sup=i%7===6,m=new T.Mesh(LOOKS[look].smooth||look==='sketch'?ringGeo.smooth:ringGeo.block,new T.MeshBasicMaterial({color:sup?LOOKS[look].sup:LOOKS[look].ring,transparent:true}));
  g.add(m);g.position.set(p.x,p.y,p.z);g.lookAt(p.x+l[0]-k[0],p.y+l[1]-k[1],p.z+4);g.scale.setScalar(ringR(i));scene.add(g);return{...p,i,g,m,sup,r:ringR(i),hit:0,t:0}}
 const kill=r=>{scene.remove(r.g);r.m.material.dispose()};
@@ -367,7 +367,7 @@ let ac,bus;function audio(){if(ac){ac.resume();return}try{ac=new(window.AudioCon
 /* one-shot; false while a clip is missing, so the built-in tones can stand in */
 const sfx=(n,v=1,rate=1,delay=0,pan=0)=>{if(!ac)return true;if(!clip[n])return false;const o=ac.createBufferSource(),g=ac.createGain();o.buffer=clip[n];o.playbackRate.value=rate;g.gain.value=v;let e=o.connect(g);if(pan&&ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=pan;e=e.connect(p)}e.connect(bus);o.start(ac.currentTime+delay);return true};
 const semi=i=>2**((PENTA[i%5]+12*floor(i/5))/12);
-function ambience(dt){if(!ac)return;const on=state==='play',set=(n,v,k=.25)=>bed[n]&&bed[n].g.gain.setTargetAtTime(v,ac.currentTime,k),sp=clamp((P.s-12)/55,0,1);
+function ambience(dt){if(!ac)return;const on=state==='play',set=(n,v,k=.25)=>bed[n]&&bed[n].g.gain.setTargetAtTime(v,ac.currentTime,k),sp=clamp((P.s*tempo()-12)/62,0,1);
  /* listen for lava and water around the glider */
  const c={6:0,7:0};for(let i=0;i<10;i++){const q=block(P.x+(Math.random()-.5)*32,P.y-Math.random()*20+4,P.z+Math.random()*26-6);if(c[q]!==undefined)c[q]++}
  for(const q of[6,7])near[q]+=(min(1,c[q]/2.5)-near[q])*(1-exp(-dt*2.2));
@@ -397,10 +397,11 @@ function end(why,win){state='over';if(document.pointerLockElement)document.exitP
 function crash(why){if(safe>0||state!=='play')return;burst(P.x,P.y,P.z,LOOKS[look].body,14,16);burst(P.x,P.y,P.z,LOOKS[look].wing,14,16);const wetEnd=why==='Into the lake',hotEnd=why==='The lava caught you';if(wetEnd)sfx('splash',1);else if(hotEnd){sfx('burn',1);sfx('splash',.5,.6)}else if(sfx('crash',.85)){sfx('thud',.9,.85);sfx('rubble',.8,.9,.12);sfx('rubble',.45,.7,.42)}else tone(150,0,.5,.5,'square',38);kick=1;
  if(mode==='race'){pen+=3;combo=0;const r=W.ring(max(0,next-1)),l=W.line(r.z+1);Object.assign(P,{x:l[0],y:l[1],z:r.z+1,s:40,sink:0,roll:0,yaw:W.dir(r.z+12)[0],pitch:W.dir(r.z+12)[1]});aim.x=P.yaw;aim.y=P.pitch;safe=1.6;snap=true;say('+3 seconds')}else{fox.visible=false;end(why)}}
 function pause(){if(state!=='play'&&state!=='wait')return;state='pause';if(document.pointerLockElement)document.exitPointerLock();$('pt').textContent='Paused';$('pn').textContent='';$('pp').textContent=MODES[mode].name+' in '+LOOKS[look].name;$('pgo').textContent='Keep flying';opts(false);$('panel').hidden=false}
+const tempo=()=>state==='menu'||mode==='race'||mode==='roam'?1:1+.5*(1-exp(-P.z/9000));
 function step(dt){
  const menu=state==='menu',roam=mode==='roam'&&!menu,[pathYaw,pathPitch]=W.dir(P.z+12);
  let ty,tp;
- if(menu||window.cavewing.auto){const z=P.z+max(14,P.s*.42),q=W.line(z);ty=atan2(q[0]-P.x,z-P.z);tp=atan2(q[1]-P.y,z-P.z)}
+ if(menu||window.cavewing.auto){const z=P.z+max(14,P.s*tempo()*.42),q=W.line(z);ty=atan2(q[0]-P.x,z-P.z);tp=atan2(q[1]-P.y,z-P.z)}
  else{let ix=inp.x,iy=inp.y;const kx=(keys.ArrowRight||keys.d?1:0)-(keys.ArrowLeft||keys.a?1:0),ky=(keys.ArrowUp||keys.w?1:0)-(keys.ArrowDown||keys.s?1:0);if(kx||ky){ix=kx;iy=ky}if(invert)iy=-iy;
   const f=1-exp(-dt*16);sm.x+=(ix-sm.x)*f;sm.y+=(iy-sm.y)*f;
   if(steer!=='stick'){if(kx||ky)swiped=true;turn2.x+=(kx-turn2.x)*f;turn2.y+=(ky*(invert?-1:1)-turn2.y)*f;aim.x=clamp(aim.x-turn2.x*1.5*SENS[sens]*dt,-1.3,1.3);aim.y=clamp(aim.y+turn2.y*1.2*SENS[sens]*dt,-1.15,1.15);if(!swiped&&P.z<66){const q=W.line(P.z+22),k=1-exp(-dt*3);aim.x+=(atan2(q[0]-P.x,22)-aim.x)*k;aim.y+=(atan2(q[1]-P.y,22)-aim.y)*k}ty=aim.x;tp=aim.y}
@@ -411,9 +412,10 @@ function step(dt){
  /* lean with the turn you are holding, so letting go levels out and never tips the other way */
  const lean=menu||window.cavewing.auto?dy*1.2:fps()?dy*2.6:(P.yaw-pathYaw)*.75;P.roll+=(clamp(lean,-.8,.8)-P.roll)*(1-exp(-dt*7));
  if(menu)P.s+=(26-P.s)*dt;else if(roam)P.s+=((sprint||keys[' ']?46:25)-P.s)*dt*2;
- else{const hard=1+min(.55,P.z/9000);P.s+=(-(2.2+.0022*P.s*P.s)*hard-sin(P.pitch)*13)*dt;P.s=clamp(P.s,11,70)}
+ else{/* Endless modes get faster, not hungrier: the whole flight speeds up, and the drain grows more slowly than the rings arrive */
+  const hard=mode==='race'?1+min(.55,P.z/9000):.86*tempo()**.6;P.s+=(-(2.2+.0022*P.s*P.s)*hard-sin(P.pitch)*13)*dt;P.s=clamp(P.s,11,70)}
  const lift=roam||menu?0:max(0,30-P.s);P.sink+=(lift*.85-P.sink)*(1-exp(-dt*2.5));
- const oz=P.z,ox=P.x,oy=P.y;P.x+=sin(P.yaw)*cos(P.pitch)*P.s*dt;P.y+=(sin(P.pitch)*P.s-P.sink)*dt;P.z+=max(.25,cos(P.yaw))*cos(P.pitch)*P.s*dt;
+ const oz=P.z,ox=P.x,oy=P.y;const go=P.s*tempo();P.x+=sin(P.yaw)*cos(P.pitch)*go*dt;P.y+=(sin(P.pitch)*go-P.sink)*dt;P.z+=max(.25,cos(P.yaw))*cos(P.pitch)*go*dt;
  safe=max(0,safe-dt);
  /* rings */
  while(true){const r=rings.get(next)||(()=>{const q=W.ring(next);return q.z<P.z+400?(rings.set(next,ringAt(next)),rings.get(next)):null})();if(!r||r.z>P.z)break;const f=(r.z-oz)/(P.z-oz||1),d=hypot(ox+(P.x-ox)*f-r.x,oy+(P.y-oy)*f-r.y);
@@ -424,7 +426,7 @@ function step(dt){
  clock+=dt;if(!roam)score+=(P.z-oz)*.2;
  const b=W.biome(P.z);if(b!==biomeNow){if(biomeNow>=0)say(NAMES[b]);biomeNow=b}
  if(clock>6)$('tip').style.opacity=0;
- if(mode==='flood'){h+=(1.7+min(2.4,P.z/3600))*dt;if(P.y<W.fl(P.z)+h+.7){safe=0;burst(P.x,P.y,P.z,'#ff8a2a',18,16);crash('The lava caught you');return}}
+ if(mode==='flood'){h+=(1.7+min(1.6,P.z/5000))*dt;if(P.y<W.fl(P.z)+h+.7){safe=0;burst(P.x,P.y,P.z,'#ff8a2a',18,16);crash('The lava caught you');return}}
  /* Hit points sit on the drawn glider, turned the way it is drawn */
  eul.set(-P.pitch,P.yaw,-P.roll,'YXZ');const at=(x,y,z)=>{hp.set(x,y,z).applyEuler(eul);return solid(P.x+hp.x,P.y+hp.y,P.z+hp.z)};
  const lw=(at(-2.4,.5,0)?1:0)+(at(-1.3,.5,0)?1:0),rw=(at(2.4,.5,0)?1:0)+(at(1.3,.5,0)?1:0),bod=at(0,0,0)||at(0,.15,1.45)||at(0,-.3,-.6);
@@ -458,20 +460,20 @@ function view(dt){
  cam.position.set(P.x-dx*vd,P.y-dyy*vd+rise*vd/full,P.z-dz*vd);
  if(!calm&&kick>0&&!m){const k=kick*kick*.7;cam.position.x+=sin(t*41)*k*.5;cam.position.y+=sin(t*53)*k*.5}
  if(look1)look3.set(P.x+dx*50,P.y+dyy*50,P.z+dz*50);else look3.set(cam.position.x+dx*20,cam.position.y+dyy*20-1.6,cam.position.z+dz*20);if(m&&IW<820)look3.y-=8;cam.up.set(0,1,0);cam.lookAt(look3);
- const wide=IW<IH?80:70,fv=wide+(calm?0:clamp((P.s-40)*.35,0,10));cam.fov+=(fv-cam.fov)*ez(1.8);if(m&&IW>=820)cam.setViewOffset(IW,IH,-IW*.14,0,IW,IH);else if(cam.view)cam.clearViewOffset();cam.updateProjectionMatrix();
+ const wide=IW<IH?80:70,fv=wide+(calm?0:clamp((P.s*tempo()-40)*.3,0,13));cam.fov+=(fv-cam.fov)*ez(1.8);if(m&&IW>=820)cam.setViewOffset(IW,IH,-IW*.14,0,IW,IH);else if(cam.view)cam.clearViewOffset();cam.updateProjectionMatrix();
  /* rings on show */
  const n0=max(0,next-2);for(let i=n0;i<next+4;i++)if(!rings.has(i)&&!(mode==='race'&&!m&&i>=FIN))rings.set(i,ringAt(i));
  for(const[i,r]of rings){if(i<n0){kill(r);rings.delete(i);continue}const now=i===next,o=r.hit?max(0,1-(r.t+=dt)*2.2):r.miss?.15:now?1:.5;r.m.material.opacity=o;r.g.scale.setScalar(r.r*(r.hit?1+r.t*1.6:now&&!calm?1+.03*sin(t*6):1));r.m.rotation.z=calm?0:t*.35}
  if(mode==='roam'&&!m){const g0=floor((P.z-10)/26);for(let i=max(2,g0);i<g0+6;i++)if(!gems.has(i)){const z=i*26,s=i%3?W.side(z):W.line(z),g=new T.Mesh(gemG,M.trim);g.position.set(s[0],s[1],z);scene.add(g);gems.set(i,g)}for(const[i,g]of gems){g.rotation.y=t*2;if(i<g0){scene.remove(g);gems.delete(i)}}}
  for(let i=0;i<DN;i++){const o=i*3;if(!dp[o+2]||dp[o+2]<cam.position.z-2||dp[o+2]>P.z+90){dp[o]=P.x+(Math.random()-.5)*60;dp[o+1]=P.y+(Math.random()-.5)*44;dp[o+2]=(dp[o+2]?P.z+50:P.z)+Math.random()*38}dp[o]+=sin(t+i)*dt*.6;dp[o+1]+=cos(t*.7+i)*dt*.5}dg.attributes.position.needsUpdate=true;
- const so=calm||m?0:clamp((P.s-44)/40,0,.5);streak.material.opacity=so;if(so>0){for(let i=0;i<SN;i++){const o=i*6;if(!sp[o+2]||sp[o+2]<cam.position.z||sp[o+2]>P.z+90){const a=Math.random()*6.28,r=6+Math.random()*13;sp[o]=sp[o+3]=P.x+cos(a)*r;sp[o+1]=sp[o+4]=P.y+sin(a)*r;sp[o+2]=P.z+20+Math.random()*60}sp[o+5]=sp[o+2]+P.s*.1}sg.attributes.position.needsUpdate=true}
+ const so=calm||m?0:clamp((P.s*tempo()-44)/46,0,.6);streak.material.opacity=so;if(so>0){for(let i=0;i<SN;i++){const o=i*6;if(!sp[o+2]||sp[o+2]<cam.position.z||sp[o+2]>P.z+90){const a=Math.random()*6.28,r=6+Math.random()*13;sp[o]=sp[o+3]=P.x+cos(a)*r;sp[o+1]=sp[o+4]=P.y+sin(a)*r;sp[o+2]=P.z+20+Math.random()*60}sp[o+5]=sp[o+2]+P.s*.1}sg.attributes.position.needsUpdate=true}
  for(const b of bits)if(b.life>0){b.life-=dt*1.3;b.v.y-=18*dt;b.position.addScaledVector(b.v,dt);b.rotation.x+=dt*7;b.rotation.y+=dt*5;b.scale.setScalar(max(.01,b.life));if(b.life<=0)b.visible=false}
  flood.visible=mode==='flood'&&!m;if(flood.visible){const a=fg.attributes.position.array;for(let i=0;i<=FL;i++){const z=P.z-24+i*9,y=W.fl(z)+h,x=W.cx(z);for(let j=0;j<2;j++){const o=(i*2+j)*3;a[o]=x+(j?60:-60);a[o+1]=y;a[o+2]=z}}fg.attributes.position.needsUpdate=true}
  ambience(dt);
  if(m)return;
  /* readouts */
  const race=mode==='race',roam=mode==='roam';$('big').textContent=race?fmt(clock+pen):roam?gemN:floor(score);$('sub').textContent=race?`Ring ${min(next+1,FIN)} of ${FIN}`:roam?'gems found':`${hits} ring${hits===1?'':'s'}${combo>4?`, score x${min(5,1+floor(combo/5))}`:''}`;$('sub2').textContent=roam?`${floor(P.z)} blocks deep`:'';
- const g=mode==='flood'?clamp((P.y-(W.fl(P.z)+h))/26,0,1):0,q=mode==='flood'?1-g:clamp(P.s/70,0,1),low=mode==='flood'?g<.25:P.s<30;$('gb').style.transform=`scaleX(${q})`;$('gm').style.left=30/70*100+'%';$('gauge').classList.toggle('low',low);$('gv').textContent=mode==='flood'?(low?'Climb!':`${round(g*26)} blocks below`):low?'Falling, find a ring':`${round(P.s)}`;
+ const g=mode==='flood'?clamp((P.y-(W.fl(P.z)+h))/26,0,1):0,q=mode==='flood'?1-g:clamp(P.s/70,0,1),low=mode==='flood'?g<.25:P.s<30;$('gb').style.transform=`scaleX(${q})`;$('gm').style.left=30/70*100+'%';$('gauge').classList.toggle('low',low);$('gv').textContent=mode==='flood'?(low?'Climb!':`${round(g*26)} blocks below`):low?'Falling, find a ring':`${round(P.s*tempo())}`;
  /* arrow to a ring that is off the screen */
  const r=rings.get(next),ar=$('arrow');let show=false;if(r&&state==='play'&&!roam){proj.set(r.x,r.y,r.z).project(cam);if(abs(proj.x)>.92||abs(proj.y)>.86){show=true;const a=atan2(-proj.y*IH,proj.x*IW),k=min(IW,IH)*.36;ar.style.transform=`translate(${IW/2+cos(a)*k}px,${IH/2+sin(a)*k}px) rotate(${a}rad)`}}ar.style.visibility=show?'visible':'hidden'}
 /* Light glow: copy the finished frame, keep the bright parts, blur them small, add them back */
@@ -491,7 +493,7 @@ function frame(now){requestAnimationFrame(frame);const raw=(now-last)/1000;last=
  stream(P.z);const k=floor(P.z/16);let have=0;for(let i=k;i<k+7;i++)if(slabs.has(i))have++;
  if(!ready&&have>=6){ready=true;$('wait').hidden=true}
  if(state==='wait'&&have>=7){state='play'}
- if(state==='play'||(state==='menu'&&ready&&slabs.has(k+2)))for(let q=dt;q>0;q-=1/60){step(min(q,1/60));if(state!=='play'&&state!=='menu')break}
+ if(state==='play'||(state==='menu'&&ready&&slabs.has(k+2)))for(let q=dt;q>1e-5;q-=1/120){step(min(q,1/120));if(state!=='play'&&state!=='menu')break}
  if(state!=='pause')view(dt);else ambience(dt);
  R.render(scene,cam);shown=R.info.render.triangles;bloom();
  fpsT+=raw;fpsN++;if(fpsT>.5){fpsV=round(fpsN/fpsT);fpsT=fpsN=0;if(gfx.fps)$('fps').textContent=fpsV+' fps';if(!$('gfx').hidden)$('gfxn').textContent=`${fpsV} frames a second`}
